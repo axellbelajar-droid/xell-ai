@@ -1,4 +1,4 @@
-export const MAX_DOC_MB = 2.5;
+export const MAX_DOC_MB = 3;
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isText = (f) =>
   f.type.startsWith('text/') ||
