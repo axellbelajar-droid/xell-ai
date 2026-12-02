@@ -11,19 +11,6 @@ export function loadConversations() {
   } catch { return []; }
 }
 
-export function saveConversations(conversations) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-  } catch {
-    try {
-      const compact = conversations.map((c) => ({
-        ...c,
-        messages: c.messages.map((m) => ({ ...m, image: null, generatedImage: null })),
-      }));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
-    } catch {}
-  }
-}
 
 export function loadTheme() {
   try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; }
@@ -69,4 +56,26 @@ export function groupConversationsByDate(conversations) {
     else groups[3].items.push(conv);
   }
   return groups.filter((g) => g.items.length > 0);
+}
+
+const slimMsg = (m) => ({
+  ...m,
+  image: m.image && !m.image.previewUrl
+    ? { name: m.image.name, mimeType: m.image.mimeType }
+    : m.image,
+});
+
+export function saveConversations(conversations) {
+  const lite = conversations.map((c) => ({ ...c, messages: c.messages.map(slimMsg) }));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+  } catch {
+    try {
+      const compact = lite.map((c) => ({
+        ...c,
+        messages: c.messages.map((m) => ({ ...m, image: null, generatedImage: null })),
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch {}
+  }
 }
