@@ -7,7 +7,7 @@ import { groupConversationsByDate } from '../utils/storage';
 export default function Sidebar({
   conversations, activeId, isOpen, onClose, onNewChat, onSelectChat,
   onDeleteChat, onRenameChat, onClearAll, theme, onToggleTheme,
-  userInfo, onOpenAdmin, onLogout,
+  userInfo, onOpenAdmin, onOpenMemory, onLogout,
 }) {
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -108,6 +108,7 @@ export default function Sidebar({
                   {userInfo.isAdmin ? 'Admin · Unlimited' : `Hari ini: ${userInfo.usedToday?.chat || 0}/${userInfo.limits?.chat || 30} chat`}
                 </span>
               </div>
+              <button type="button" className="icon-btn" onClick={onOpenMemory} title="Memori" aria-label="Memori">🧠</button>
               <button type="button" className="icon-btn" onClick={onLogout} title="Keluar"><LogOut size={16} /></button>
             </div>
           )}

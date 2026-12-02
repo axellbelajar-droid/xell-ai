@@ -8,6 +8,7 @@ import TypingIndicator from './components/TypingIndicator';
 import ChatInput from './components/ChatInput';
 import AuthScreen from './components/AuthScreen';
 import AdminModal from './components/AdminModal';
+import MemoryModal from './components/MemoryModal';
 import {
   loadConversations, saveConversations, loadTheme, saveTheme,
   loadMode, saveMode, createNewConversation,
@@ -27,6 +28,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showMemory, setShowMemory] = useState(false);
 
   const [conversations, setConversations] = useState(() => loadConversations());
   const [activeId, setActiveId] = useState(() => {
@@ -368,6 +370,7 @@ export default function App() {
         onRenameChat={handleRenameChat} onClearAll={handleClearAll}
         theme={theme} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         userInfo={userInfo} onOpenAdmin={() => { setShowAdmin(true); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+        onOpenMemory={() => { setShowMemory(true); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
         onLogout={handleLogout}
       />
       <main className="chat-main">
@@ -430,6 +433,7 @@ export default function App() {
         />
       </main>
       {showAdmin && session?.access_token && <AdminModal token={session.access_token} onClose={() => setShowAdmin(false)} />}
+      {showMemory && session?.access_token && <MemoryModal token={session.access_token} onClose={() => setShowMemory(false)} />}
     </div>
   );
 }
