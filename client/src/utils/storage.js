@@ -8,20 +8,17 @@ export function loadConversations() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 export function saveConversations(conversations) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
   } catch {
-    // Jika penuh karena banyak gambar, hapus data base64 gambar di chat lama agar teks tetap aman tersimpan
     try {
       const compact = conversations.map((c) => ({
         ...c,
-        messages: c.messages.map((m) => (m.image ? { ...m, image: null } : m)),
+        messages: c.messages.map((m) => ({ ...m, image: null, generatedImage: null })),
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
     } catch {}
@@ -58,14 +55,12 @@ export function groupConversationsByDate(conversations) {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startOfYesterday = startOfToday - 86400000;
   const startOf7Days = startOfToday - 7 * 86400000;
-
   const groups = [
     { label: 'Hari Ini', items: [] },
     { label: 'Kemarin', items: [] },
     { label: '7 Hari Terakhir', items: [] },
     { label: 'Lebih Lama', items: [] },
   ];
-
   for (const conv of sorted) {
     const t = conv.updatedAt || conv.createdAt || 0;
     if (t >= startOfToday) groups[0].items.push(conv);

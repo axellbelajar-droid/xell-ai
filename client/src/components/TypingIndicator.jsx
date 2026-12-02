@@ -1,7 +1,7 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 
-export default function TypingIndicator() {
+export default function TypingIndicator({ label = 'Xell AI sedang berpikir...' }) {
   return (
     <div className="message-row assistant">
       <div className="message-inner">
@@ -10,12 +10,8 @@ export default function TypingIndicator() {
         </div>
         <div className="message-content-wrap">
           <div className="typing-indicator" role="status" aria-live="polite">
-            <span className="typing-dots">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="typing-text">Xell AI sedang berpikir...</span>
+            <span className="typing-dots"><span /><span /><span /></span>
+            <span className="typing-text">{label}</span>
           </div>
         </div>
       </div>

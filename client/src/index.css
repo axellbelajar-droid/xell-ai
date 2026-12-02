@@ -298,3 +298,29 @@ html, body, #root {
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+
+/* Fitur Pembuat Gambar AI */
+.composer-tool-btn.active-tool { background-color: var(--accent-soft); color: var(--accent); }
+.composer-box.image-mode-border { border-color: var(--accent); }
+.image-mode-banner {
+  max-width: 760px; margin: 0 auto 6px; padding: 6px 12px; border-radius: 12px;
+  background-color: var(--accent-soft); color: var(--accent);
+  display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500;
+}
+.image-mode-banner span { flex: 1; }
+.image-mode-banner button {
+  background: transparent; border: none; color: inherit; cursor: pointer; display: inline-flex; padding: 2px;
+}
+.generated-image-card {
+  margin-bottom: 10px; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--border-subtle); background-color: var(--bg-elevated); max-width: 340px;
+}
+.generated-image { width: 100%; display: block; object-fit: cover; }
+.generated-image-footer {
+  display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+}
+.generated-provider { font-size: 11.5px; color: var(--text-muted); }
+.download-img-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
+  background-color: var(--accent); color: #fff; font-size: 12px; font-weight: 500; text-decoration: none;
+}

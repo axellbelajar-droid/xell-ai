@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Sparkles, Copy, Check, RotateCcw, Pencil } from 'lucide-react';
+import { Sparkles, Copy, Check, RotateCcw, Pencil, Download } from 'lucide-react';
 
 function CodeBlock({ inline, className, children, ...props }) {
   const [copied, setCopied] = useState(false);
   const match = /language-(\w+)/.exec(className || '');
   const codeText = String(children).replace(/\n$/, '');
-
   if (inline) return <code className="inline-code" {...props}>{children}</code>;
 
   const handleCopyCode = async () => {
@@ -57,8 +56,7 @@ export default function ChatMessage({
             {message.content && <div className="user-bubble">{message.content}</div>}
             {!isBusy && onEdit && (
               <button type="button" className="user-edit-btn" onClick={onEdit} title="Edit pesan">
-                <Pencil size={12} />
-                <span>Edit</span>
+                <Pencil size={12} /><span>Edit</span>
               </button>
             )}
           </div>
@@ -72,30 +70,44 @@ export default function ChatMessage({
       <div className="message-inner">
         <div className="avatar assistant-avatar" aria-hidden="true"><Sparkles size={16} /></div>
         <div className="message-content-wrap">
-          <div className={`markdown-body ${isStreaming ? 'streaming-cursor' : ''}`}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                code: CodeBlock,
-                table: ({ children }) => <div className="table-scroll"><table>{children}</table></div>,
-                a: ({ href, children }) => (
-                  <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
-                ),
-              }}
-            >
-              {message.content}
-            </ReactMarkdown>
-          </div>
-          {!isStreaming && message.content && (
+          {message.generatedImage && (
+            <div className="generated-image-card">
+              <img src={message.generatedImage} alt={message.imagePrompt || 'Gambar AI'} className="generated-image" />
+              <div className="generated-image-footer">
+                <span className="generated-provider">{message.imageProvider || 'AI Image'}</span>
+                <a href={message.generatedImage} download={`xell-ai-${Date.now()}.jpg`} className="download-img-btn">
+                  <Download size={14} /><span>Unduh</span>
+                </a>
+              </div>
+            </div>
+          )}
+
+          {message.content && (
+            <div className={`markdown-body ${isStreaming ? 'streaming-cursor' : ''}`}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  code: CodeBlock,
+                  table: ({ children }) => <div className="table-scroll"><table>{children}</table></div>,
+                  a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+                }}
+              >
+                {message.content}
+              </ReactMarkdown>
+            </div>
+          )}
+
+          {!isStreaming && (message.content || message.generatedImage) && (
             <div className="message-actions">
-              <button type="button" className="msg-action-btn" onClick={handleCopyMessage}>
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copied ? 'Disalin' : 'Salin'}</span>
-              </button>
+              {message.content && (
+                <button type="button" className="msg-action-btn" onClick={handleCopyMessage}>
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copied ? 'Disalin' : 'Salin'}</span>
+                </button>
+              )}
               {isLastAssistant && !isBusy && onRegenerate && (
                 <button type="button" className="msg-action-btn" onClick={onRegenerate}>
-                  <RotateCcw size={14} />
-                  <span>Buat ulang</span>
+                  <RotateCcw size={14} /><span>Buat ulang</span>
                 </button>
               )}
             </div>

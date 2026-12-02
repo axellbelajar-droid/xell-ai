@@ -22,10 +22,10 @@ const MODEL_FALLBACKS = Array.from(
 
 const MODE_PROMPTS = {
   default: 'Gunakan gaya bahasa Indonesia yang ramah, natural, jelas, terstruktur, dan langsung ke inti jawaban.',
-  casual: 'Gunakan gaya bahasa Indonesia yang santai, akrab seperti teman ngobrol (boleh pakai aku/kamu), tetap sopan dan akurat.',
-  pro: 'Gunakan bahasa Indonesia yang baku, profesional, rapi, objektif, dan cocok untuk keperluan kerja, bisnis, atau akademik.',
-  tutor: 'Berperanlah sebagai guru yang sabar. Jelaskan konsep langkah demi langkah menggunakan analogi sederhana agar mudah dipahami pemula.',
-  coder: 'Berperanlah sebagai Senior Software Engineer. Berikan solusi kode yang bersih, modern, aman, lengkap dengan penjelasan ringkas.',
+  casual: 'Gunakan gaya bahasa Indonesia yang santai, akrab seperti teman ngobrol, tetap sopan dan akurat.',
+  pro: 'Gunakan bahasa Indonesia yang baku, profesional, rapi, objektif, dan cocok untuk kerja atau bisnis.',
+  tutor: 'Berperanlah sebagai guru yang sabar. Jelaskan langkah demi langkah dengan analogi sederhana.',
+  coder: 'Berperanlah sebagai Senior Software Engineer. Berikan kode bersih, aman, dan penjelasan ringkas.',
 };
 
 function getSystemInstruction(mode = 'default') {
@@ -34,9 +34,9 @@ function getSystemInstruction(mode = 'default') {
 Aturan utama:
 1. Bahasa utama adalah Bahasa Indonesia (kecuali pengguna meminta bahasa lain).
 2. ${style}
-3. Pahami konteks percakapan sebelumnya agar jawaban nyambung dan tidak mengulang hal yang tidak perlu.
-4. Gunakan format Markdown (judul kecil, poin, tabel, atau blok kode) bila mempermudah pembacaan di layar HP.
-5. Jika tidak yakin atau tidak punya data real-time, jujurlah tanpa mengarang fakta.`;
+3. Pahami konteks percakapan sebelumnya agar jawaban nyambung.
+4. Gunakan format Markdown bila mempermudah pembacaan di layar HP.
+5. Jika tidak yakin, jujurlah tanpa mengarang fakta.`;
 }
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',') : true }));
@@ -56,20 +56,15 @@ function buildGeminiContents(history = [], currentMessage = '', image = null) {
     }
   }
   while (normalized.length > 0 && normalized[0].role !== 'user') normalized.shift();
-
   const cleanCurrent = (currentMessage || '').trim() || 'Tolong analisis dan jelaskan gambar ini dalam Bahasa Indonesia.';
   const currentParts = [];
   if (image?.data && image?.mimeType) {
     currentParts.push({ inlineData: { data: image.data, mimeType: image.mimeType } });
   }
   currentParts.push({ text: cleanCurrent });
-
   const last = normalized[normalized.length - 1];
-  if (last && last.role === 'user' && !image?.data) {
-    last.parts[0].text += `\n\n${cleanCurrent}`;
-  } else {
-    normalized.push({ role: 'user', parts: currentParts });
-  }
+  if (last && last.role === 'user' && !image?.data) last.parts[0].text += `\n\n${cleanCurrent}`;
+  else normalized.push({ role: 'user', parts: currentParts });
   return normalized;
 }
 
@@ -78,7 +73,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.post('/api/chat', async (req, res) => {
-  if (!ai) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Environment Variables.' });
+  if (!ai) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur.' });
   const { message, history, mode, image } = req.body || {};
   if ((typeof message !== 'string' || !message.trim()) && !image?.data) {
     return res.status(400).json({ error: 'Pesan atau gambar tidak boleh kosong.' });
@@ -91,9 +86,7 @@ app.post('/api/chat', async (req, res) => {
   res.flushHeaders?.();
 
   let clientClosed = false;
-  res.on('close', () => {
-    if (!res.writableFinished) clientClosed = true;
-  });
+  res.on('close', () => { if (!res.writableFinished) clientClosed = true; });
   const sendEvent = (payload) => {
     if (!clientClosed && !res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
   };
@@ -126,7 +119,6 @@ app.post('/api/chat', async (req, res) => {
       return;
     } catch (err) {
       lastError = err;
-      console.error(`[Xell AI] ${modelName} gagal:`, err?.status || '', err?.message || err);
       if (hasStartedStreaming) break;
     }
   }
@@ -135,11 +127,101 @@ app.post('/api/chat', async (req, res) => {
     const errMsg =
       lastError?.status === 503 ? 'Server Gemini sedang sibuk (503). Coba kirim ulang.' :
       lastError?.status === 429 ? 'Kuota Gemini API penuh (429). Coba sebentar lagi.' :
-      lastError?.status === 401 || lastError?.status === 403 ? 'API key Gemini tidak valid atau akses ditolak.' :
+      lastError?.status === 401 || lastError?.status === 403 ? 'API key Gemini tidak valid.' :
       'Gagal mendapatkan respons dari Gemini AI.';
     sendEvent({ type: 'error', message: errMsg });
   }
   if (!res.writableEnded) res.end();
+});
+
+app.post('/api/image', async (req, res) => {
+  const { prompt } = req.body || {};
+  if (typeof prompt !== 'string' || !prompt.trim()) {
+    return res.status(400).json({ error: 'Deskripsi gambar tidak boleh kosong.' });
+  }
+
+  // 1. Terjemahkan & perbagus prompt ke Bahasa Inggris lewat Gemini
+  let enhancedPrompt = prompt.trim();
+  if (ai) {
+    try {
+      const r = await ai.models.generateContent({
+        model: PRIMARY_MODEL,
+        contents: `Translate and enhance this image description into a concise, vivid English prompt for an AI image generator (FLUX/Stable Diffusion). Output ONLY the final English prompt without quotes or extra explanation:\n\n"${prompt.slice(0, 400)}"`,
+        config: { maxOutputTokens: 120 },
+      });
+      if (r?.text?.trim()) enhancedPrompt = r.text.trim().replace(/^["']|["']$/g, '');
+    } catch {}
+  }
+
+  // 2. Prioritas 1: Cloudflare Workers AI (Gratis 10.000 neurons/hari, ~3 detik)
+  const cfAccount = process.env.CF_ACCOUNT_ID;
+  const cfToken = process.env.CF_API_TOKEN;
+  if (cfAccount && cfToken) {
+    try {
+      const cfRes = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${cfToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: enhancedPrompt, steps: 4 }),
+        }
+      );
+      const cfData = await cfRes.json();
+      const b64 = cfData?.result?.image;
+      if (cfRes.ok && b64) {
+        return res.json({
+          imageUrl: `data:image/jpeg;base64,${b64}`,
+          enhancedPrompt,
+          provider: 'Cloudflare FLUX.1',
+        });
+      }
+    } catch (err) {
+      console.error('[Xell AI] Cloudflare Image error:', err?.message);
+    }
+  }
+
+  // 3. Cadangan Gratis Tanpa API Key: AI Horde
+  try {
+    const submitRes = await fetch('https://aihorde.net/api/v2/generate/async', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: process.env.AI_HORDE_KEY || '0000000000',
+        'Client-Agent': 'XellAI:1.0:web',
+      },
+      body: JSON.stringify({
+        prompt: enhancedPrompt,
+        params: { width: 512, height: 512, steps: 20, n: 1 },
+        nsfw: false,
+        censor_nsfw: true,
+        r2: false,
+      }),
+    });
+    const submitData = await submitRes.json();
+    if (!submitRes.ok || !submitData?.id) {
+      throw new Error(submitData?.message || 'Gagal mengirim permintaan ke generator gambar.');
+    }
+
+    const start = Date.now();
+    while (Date.now() - start < 45000) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const checkRes = await fetch(`https://aihorde.net/api/v2/generate/status/${submitData.id}`, {
+        headers: { 'Client-Agent': 'XellAI:1.0:web' },
+      });
+      const checkData = await checkRes.json();
+      if (checkData?.done && checkData?.generations?.[0]?.img) {
+        const rawImg = checkData.generations[0].img;
+        const imageUrl = rawImg.startsWith('http') ? rawImg : `data:image/webp;base64,${rawImg}`;
+        return res.json({ imageUrl, enhancedPrompt, provider: 'AI Horde (Gratis)' });
+      }
+      if (checkData?.faulted) throw new Error('Server gambar gratis gagal memproses permintaan.');
+    }
+    return res.status(504).json({
+      error: 'Antrean gambar gratis sedang ramai (>45 detik). Coba lagi atau pasang Cloudflare Token gratis agar 3 detik jadi.',
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Gagal membuat gambar.' });
+  }
 });
 
 app.post('/api/title', async (req, res) => {
@@ -165,9 +247,7 @@ if (!process.env.VERCEL && fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
   app.get('*', (_req, res) => res.sendFile(path.join(clientDistPath, 'index.html')));
 }
-
 if (!process.env.VERCEL) {
   app.listen(PORT, '0.0.0.0', () => console.log(`Server Xell AI berjalan di http://localhost:${PORT}`));
 }
-
 export default app;

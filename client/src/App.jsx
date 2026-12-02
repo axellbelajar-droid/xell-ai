@@ -32,6 +32,8 @@ export default function App() {
   );
   const [input, setInput] = useState('');
   const [attachedImage, setAttachedImage] = useState(null);
+  const [isImageGenMode, setIsImageGenMode] = useState(false);
+  const [loadingText, setLoadingText] = useState('Xell AI sedang berpikir...');
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -64,16 +66,13 @@ export default function App() {
   useEffect(() => { saveConversations(conversations); }, [conversations]);
 
   useEffect(() => {
-    if (!showScrollBtn) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
+    if (!showScrollBtn) messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, isLoading, isStreaming, messages[messages.length - 1]?.content]);
 
   const handleScroll = () => {
     const el = scrollAreaRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollBtn(distanceFromBottom > 160);
+    setShowScrollBtn(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
   };
 
   const stopGeneration = () => {
@@ -135,7 +134,7 @@ export default function App() {
         await navigator.share({ title: activeConversation?.title || 'Chat Xell AI', text: transcript });
       } else {
         await navigator.clipboard.writeText(transcript);
-        notify('Seluruh percakapan disalin ke clipboard');
+        notify('Seluruh percakapan disalin');
       }
     } catch {}
   };
@@ -155,13 +154,66 @@ export default function App() {
     } catch {}
   };
 
+  const executeImageRequest = async (targetConvId, previousHistory, promptText) => {
+    const userMsg = { id: `msg_${Date.now()}_u`, role: 'user', content: `/gambar ${promptText}` };
+    const assistantMsgId = `msg_${Date.now()}_a`;
+    const assistantPlaceholder = { id: assistantMsgId, role: 'assistant', content: '' };
+
+    setConversations((prev) =>
+      prev.map((c) => c.id !== targetConvId ? c : {
+        ...c,
+        title: previousHistory.length === 0 ? `Gambar: ${promptText.slice(0, 28)}` : c.title,
+        updatedAt: Date.now(),
+        messages: [...previousHistory, userMsg, assistantPlaceholder],
+      })
+    );
+
+    setLoadingText('Xell AI sedang melukis gambar...');
+    setIsLoading(true);
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const res = await fetch('/api/image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ prompt: promptText }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.imageUrl) throw new Error(data?.error || 'Gagal membuat gambar.');
+
+      setConversations((prev) =>
+        prev.map((c) => c.id !== targetConvId ? c : {
+          ...c,
+          updatedAt: Date.now(),
+          messages: c.messages.map((m) =>
+            m.id === assistantMsgId ? {
+              ...m,
+              generatedImage: data.imageUrl,
+              imagePrompt: data.enhancedPrompt,
+              imageProvider: data.provider,
+              content: `Gambar selesai dibuat!\n*Prompt:* ${data.enhancedPrompt}`,
+            } : m
+          ),
+        })
+      );
+    } catch (err) {
+      if (err.name !== 'AbortError') setErrorMsg(err.message || 'Gagal membuat gambar.');
+      setConversations((prev) =>
+        prev.map((c) => c.id !== targetConvId ? c : {
+          ...c,
+          messages: c.messages.filter((m) => m.id !== assistantMsgId),
+        })
+      );
+    } finally {
+      setIsLoading(false);
+      abortControllerRef.current = null;
+    }
+  };
+
   const executeChatRequest = async (targetConvId, previousHistory, textToSend, imagePayload) => {
-    const userMsg = {
-      id: `msg_${Date.now()}_u`,
-      role: 'user',
-      content: textToSend,
-      image: imagePayload || null,
-    };
+    const userMsg = { id: `msg_${Date.now()}_u`, role: 'user', content: textToSend, image: imagePayload || null };
     const assistantMsgId = `msg_${Date.now()}_a`;
     const assistantPlaceholder = { id: assistantMsgId, role: 'assistant', content: '' };
 
@@ -169,20 +221,14 @@ export default function App() {
       prev.map((conv) => {
         if (conv.id !== targetConvId) return conv;
         const isFirst = previousHistory.length === 0;
-        const nextTitle = isFirst && conv.title === 'Chat Baru'
-          ? (textToSend || 'Analisis Gambar').slice(0, 38)
-          : conv.title;
-        return {
-          ...conv,
-          title: nextTitle,
-          updatedAt: Date.now(),
-          messages: [...previousHistory, userMsg, assistantPlaceholder],
-        };
+        const nextTitle = isFirst && conv.title === 'Chat Baru' ? (textToSend || 'Analisis Gambar').slice(0, 38) : conv.title;
+        return { ...conv, title: nextTitle, updatedAt: Date.now(), messages: [...previousHistory, userMsg, assistantPlaceholder] };
       })
     );
 
     if (previousHistory.length === 0) fetchAutoTitle(targetConvId, textToSend);
 
+    setLoadingText('Xell AI sedang berpikir...');
     setIsLoading(true);
     setIsStreaming(false);
     setShowScrollBtn(false);
@@ -202,7 +248,6 @@ export default function App() {
           history: previousHistory.map((m) => ({ role: m.role, content: m.content })),
         }),
       });
-
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData.error || 'Terjadi kesalahan pada server Xell AI.');
@@ -219,7 +264,6 @@ export default function App() {
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split('\n\n');
         buffer = events.pop() || '';
-
         for (const eventChunk of events) {
           for (const line of eventChunk.split('\n')) {
             if (!line.startsWith('data: ')) continue;
@@ -227,7 +271,6 @@ export default function App() {
             if (!jsonStr) continue;
             let parsed;
             try { parsed = JSON.parse(jsonStr); } catch { continue; }
-
             if (parsed.type === 'chunk' && parsed.text) {
               if (!accumulatedText) { setIsLoading(false); setIsStreaming(true); }
               accumulatedText += parsed.text;
@@ -235,9 +278,7 @@ export default function App() {
                 prev.map((conv) => conv.id !== targetConvId ? conv : {
                   ...conv,
                   updatedAt: Date.now(),
-                  messages: conv.messages.map((m) =>
-                    m.id === assistantMsgId ? { ...m, content: accumulatedText } : m
-                  ),
+                  messages: conv.messages.map((m) => m.id === assistantMsgId ? { ...m, content: accumulatedText } : m),
                 })
               );
             } else if (parsed.type === 'error') {
@@ -262,28 +303,37 @@ export default function App() {
   };
 
   const sendMessage = async (customText) => {
-    const textToSend = (typeof customText === 'string' ? customText : input).trim();
+    const rawText = (typeof customText === 'string' ? customText : input).trim();
     const imgToSend = typeof customText === 'string' ? null : attachedImage;
-    if ((!textToSend && !imgToSend) || isLoading || isStreaming) return;
+    if ((!rawText && !imgToSend) || isLoading || isStreaming) return;
+
+    const wantsImage = !imgToSend && (isImageGenMode || rawText.toLowerCase().startsWith('/gambar '));
+    const cleanPrompt = rawText.replace(/^\/gambar\s+/i, '').trim();
 
     setErrorMsg('');
     if (typeof customText !== 'string') {
       setInput('');
       setAttachedImage(null);
+      if (isImageGenMode) setIsImageGenMode(false);
     }
 
     let targetConvId = activeId;
     let previousHistory = [];
     if (!targetConvId || !activeConversation) {
       const newConv = createNewConversation();
-      newConv.title = (textToSend || 'Analisis Gambar').slice(0, 38);
+      newConv.title = (cleanPrompt || 'Analisis Gambar').slice(0, 38);
       targetConvId = newConv.id;
       setConversations((prev) => [newConv, ...prev]);
       setActiveId(targetConvId);
     } else {
       previousHistory = activeConversation.messages;
     }
-    await executeChatRequest(targetConvId, previousHistory, textToSend, imgToSend);
+
+    if (wantsImage && cleanPrompt) {
+      await executeImageRequest(targetConvId, previousHistory, cleanPrompt);
+    } else {
+      await executeChatRequest(targetConvId, previousHistory, rawText, imgToSend);
+    }
   };
 
   const handleRegenerate = async () => {
@@ -294,7 +344,11 @@ export default function App() {
     const userMsg = messages[actualUserIdx];
     const historyBefore = messages.slice(0, actualUserIdx);
     setErrorMsg('');
-    await executeChatRequest(activeId, historyBefore, userMsg.content, userMsg.image || null);
+    if (userMsg.content?.toLowerCase().startsWith('/gambar ')) {
+      await executeImageRequest(activeId, historyBefore, userMsg.content.replace(/^\/gambar\s+/i, ''));
+    } else {
+      await executeChatRequest(activeId, historyBefore, userMsg.content, userMsg.image || null);
+    }
   };
 
   const handleEditUserMessage = (idx) => {
@@ -312,17 +366,11 @@ export default function App() {
   return (
     <div className="app-layout">
       <Sidebar
-        conversations={conversations}
-        activeId={activeId}
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-        onNewChat={handleNewChat}
-        onSelectChat={handleSelectChat}
-        onDeleteChat={handleDeleteChat}
-        onRenameChat={handleRenameChat}
-        onClearAll={handleClearAll}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        conversations={conversations} activeId={activeId} isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)} onNewChat={handleNewChat}
+        onSelectChat={handleSelectChat} onDeleteChat={handleDeleteChat}
+        onRenameChat={handleRenameChat} onClearAll={handleClearAll}
+        theme={theme} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
       />
 
       <main className="chat-main">
@@ -333,24 +381,19 @@ export default function App() {
             </button>
             <span className="topbar-title">Xell AI</span>
             <select
-              className="mode-select"
-              value={mode}
-              onChange={(e) => {
-                setMode(e.target.value);
-                notify(`Mode: ${AI_MODES.find((m) => m.id === e.target.value)?.label}`);
-              }}
-              aria-label="Pilih gaya bicara AI"
+              className="mode-select" value={mode}
+              onChange={(e) => { setMode(e.target.value); notify(`Mode: ${AI_MODES.find((m) => m.id === e.target.value)?.label}`); }}
             >
               {AI_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
             </select>
           </div>
           <div className="topbar-right">
             {messages.length > 0 && (
-              <button type="button" className="icon-btn" onClick={handleShareChat} title="Bagikan obrolan" aria-label="Bagikan">
+              <button type="button" className="icon-btn" onClick={handleShareChat} title="Bagikan">
                 <Share2 size={18} />
               </button>
             )}
-            <button type="button" className="icon-btn" onClick={handleNewChat} title="Chat Baru" aria-label="Chat Baru">
+            <button type="button" className="icon-btn" onClick={handleNewChat} title="Chat Baru">
               <SquarePen size={20} />
             </button>
           </div>
@@ -365,25 +408,21 @@ export default function App() {
             <div className="messages-list">
               {messages.map((msg, idx) => {
                 const isLastAssistant = msg.role === 'assistant' && idx === messages.length - 1;
-                if (isLastAssistant && isLoading && !msg.content) return <TypingIndicator key={msg.id} />;
-                if (!msg.content && msg.role === 'assistant') return null;
+                if (isLastAssistant && isLoading && !msg.content && !msg.generatedImage) {
+                  return <TypingIndicator key={msg.id} label={loadingText} />;
+                }
+                if (!msg.content && !msg.generatedImage && msg.role === 'assistant') return null;
                 return (
                   <ChatMessage
-                    key={msg.id}
-                    message={msg}
-                    isStreaming={isLastAssistant && isStreaming}
-                    isLastAssistant={isLastAssistant}
-                    isBusy={isLoading || isStreaming}
+                    key={msg.id} message={msg} isStreaming={isLastAssistant && isStreaming}
+                    isLastAssistant={isLastAssistant} isBusy={isLoading || isStreaming}
                     onRegenerate={handleRegenerate}
                     onEdit={msg.role === 'user' ? () => handleEditUserMessage(idx) : undefined}
                   />
                 );
               })}
               {errorMsg && (
-                <div className="error-banner" role="alert">
-                  <AlertCircle size={18} />
-                  <span>{errorMsg}</span>
-                </div>
+                <div className="error-banner" role="alert"><AlertCircle size={18} /><span>{errorMsg}</span></div>
               )}
               <div ref={messagesEndRef} />
             </div>
@@ -391,25 +430,16 @@ export default function App() {
         </div>
 
         {showScrollBtn && (
-          <button
-            type="button"
-            className="scroll-bottom-btn"
-            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            aria-label="Ke bawah"
-          >
+          <button type="button" className="scroll-bottom-btn" onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}>
             <ArrowDown size={18} />
           </button>
         )}
 
         <ChatInput
-          value={input}
-          onChange={setInput}
-          image={attachedImage}
-          onImageChange={setAttachedImage}
-          onSend={() => sendMessage()}
-          onStop={stopGeneration}
-          isBusy={isLoading || isStreaming}
-          onNotify={notify}
+          value={input} onChange={setInput} image={attachedImage} onImageChange={setAttachedImage}
+          isImageGenMode={isImageGenMode} onToggleImageGen={() => setIsImageGenMode((v) => !v)}
+          onSend={() => sendMessage()} onStop={stopGeneration}
+          isBusy={isLoading || isStreaming} onNotify={notify}
         />
       </main>
     </div>

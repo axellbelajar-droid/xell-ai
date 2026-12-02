@@ -1,9 +1,10 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { ArrowUp, Square, ImagePlus, Mic, MicOff, X } from 'lucide-react';
+import { ArrowUp, Square, ImagePlus, Mic, MicOff, X, Palette } from 'lucide-react';
 import { compressImageFile } from '../utils/image';
 
 export default function ChatInput({
-  value, onChange, image, onImageChange, onSend, onStop, isBusy, onNotify,
+  value, onChange, image, onImageChange, isImageGenMode, onToggleImageGen,
+  onSend, onStop, isBusy, onNotify,
 }) {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -27,6 +28,7 @@ export default function ChatInput({
     try {
       const compressed = await compressImageFile(file);
       onImageChange(compressed);
+      if (isImageGenMode) onToggleImageGen();
       onNotify?.('Gambar siap dikirim');
     } catch (err) {
       onNotify?.(err.message || 'Gagal memproses gambar');
@@ -34,10 +36,7 @@ export default function ChatInput({
   };
 
   const toggleVoice = () => {
-    if (!SpeechRecognition) {
-      onNotify?.('Browser ini tidak mendukung input suara');
-      return;
-    }
+    if (!SpeechRecognition) return onNotify?.('Browser ini tidak mendukung input suara');
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
@@ -46,17 +45,11 @@ export default function ChatInput({
     const rec = new SpeechRecognition();
     rec.lang = 'id-ID';
     rec.interimResults = false;
-    rec.maxAlternatives = 1;
     rec.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript || '';
-      if (transcript) {
-        onChange((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
-      }
+      if (transcript) onChange((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
     };
-    rec.onerror = () => {
-      setIsListening(false);
-      onNotify?.('Izin mikrofon ditolak atau suara tidak terdengar');
-    };
+    rec.onerror = () => { setIsListening(false); onNotify?.('Suara tidak terdengar / izin ditolak'); };
     rec.onend = () => setIsListening(false);
     recognitionRef.current = rec;
     setIsListening(true);
@@ -82,30 +75,41 @@ export default function ChatInput({
       {image?.previewUrl && (
         <div className="composer-image-preview">
           <img src={image.previewUrl} alt="Preview lampiran" />
-          <button type="button" className="remove-image-btn" onClick={() => onImageChange(null)} aria-label="Hapus gambar">
+          <button type="button" className="remove-image-btn" onClick={() => onImageChange(null)} aria-label="Hapus">
             <X size={14} />
           </button>
         </div>
       )}
 
-      <form className="composer-box" onSubmit={handleSubmit}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={handleFileChange}
-        />
+      {isImageGenMode && (
+        <div className="image-mode-banner">
+          <Palette size={14} />
+          <span>Mode Buat Gambar aktif — ketik deskripsi gambarnya</span>
+          <button type="button" onClick={onToggleImageGen} aria-label="Tutup mode gambar"><X size={14} /></button>
+        </div>
+      )}
+
+      <form className={`composer-box ${isImageGenMode ? 'image-mode-border' : ''}`} onSubmit={handleSubmit}>
+        <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
 
         <button
           type="button"
           className="composer-tool-btn"
           onClick={() => fileInputRef.current?.click()}
           disabled={isBusy}
-          title="Kirim gambar / foto"
-          aria-label="Kirim gambar"
+          title="Kirim foto untuk dianalisis"
         >
           <ImagePlus size={19} />
+        </button>
+
+        <button
+          type="button"
+          className={`composer-tool-btn ${isImageGenMode ? 'active-tool' : ''}`}
+          onClick={onToggleImageGen}
+          disabled={isBusy}
+          title="Buat gambar AI gratis"
+        >
+          <Palette size={19} />
         </button>
 
         <textarea
@@ -114,7 +118,11 @@ export default function ChatInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={isListening ? 'Mendengarkan suara Anda...' : 'Tanya apa saja ke Xell AI...'}
+          placeholder={
+            isListening ? 'Mendengarkan suara Anda...' :
+            isImageGenMode ? 'Contoh: Kucing pakai jaket astronot gaya anime...' :
+            'Tanya apa saja atau ketik /gambar ...'
+          }
         />
 
         {SpeechRecognition && !isBusy && (
@@ -123,7 +131,6 @@ export default function ChatInput({
             className={`composer-tool-btn ${isListening ? 'listening' : ''}`}
             onClick={toggleVoice}
             title="Ketik pakai suara"
-            aria-label="Input suara"
           >
             {isListening ? <MicOff size={18} /> : <Mic size={18} />}
           </button>
@@ -139,9 +146,7 @@ export default function ChatInput({
           </button>
         )}
       </form>
-      <p className="composer-disclaimer">
-        Xell AI dapat membuat kesalahan. Periksa kembali informasi penting.
-      </p>
+      <p className="composer-disclaimer">Xell AI dapat membuat kesalahan. Periksa kembali informasi penting.</p>
     </div>
   );
 }
