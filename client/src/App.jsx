@@ -9,8 +9,8 @@ import ChatInput from './components/ChatInput';
 import AuthScreen from './components/AuthScreen';
 import AdminModal from './components/AdminModal';
 import MemoryModal from './components/MemoryModal';
-import {
 import ModeSelect from './components/ModeSelect';
+import {
   loadConversations, saveConversations, loadTheme, saveTheme,
   loadMode, saveMode, createNewConversation,
 } from './utils/storage';
