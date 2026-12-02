@@ -125,7 +125,7 @@ function buildGeminiContents(history = [], currentMessage = '', image = null) {
     }
   }
   while (normalized.length > 0 && normalized[0].role !== 'user') normalized.shift();
-  const cleanCurrent = (currentMessage || '').trim() || 'Tolong analisis gambar ini dalam Bahasa Indonesia.';
+  const cleanCurrent = (currentMessage || '').trim() || 'Tolong analisis lampiran ini dalam Bahasa Indonesia.';
   const currentParts = [];
   if (image?.data && image?.mimeType) currentParts.push({ inlineData: { data: image.data, mimeType: image.mimeType } });
   currentParts.push({ text: cleanCurrent });
@@ -211,7 +211,7 @@ app.post('/api/chat', async (req, res) => {
     return res.status(400).json({ error: 'Pesan atau gambar tidak boleh kosong.' });
   }
 
-  const quota = await checkAndLogUsage(auth, 'chat', message || '[Analisis Gambar]');
+  const quota = await checkAndLogUsage(auth, 'chat', message || '[Analisis Lampiran]');
   if (!quota.allowed) return res.status(429).json({ error: quota.error });
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

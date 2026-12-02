@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { ArrowUp, Square, ImagePlus, Mic, MicOff, X, Palette } from 'lucide-react';
 import { compressImageFile } from '../utils/image';
+import { readDoc } from '../utils/doc';
 
 export default function ChatInput({
   value, onChange, image, onImageChange, isImageGenMode, onToggleImageGen,
@@ -26,10 +27,10 @@ export default function ChatInput({
     e.target.value = '';
     if (!file) return;
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = file.type.startsWith('image/') ? await compressImageFile(file) : await readDoc(file);
       onImageChange(compressed);
       if (isImageGenMode) onToggleImageGen();
-      onNotify?.('Gambar siap dikirim');
+      onNotify?.('Lampiran siap dikirim');
     } catch (err) {
       onNotify?.(err.message || 'Gagal memproses gambar');
     }
@@ -90,7 +91,7 @@ export default function ChatInput({
       )}
 
       <form className={`composer-box ${isImageGenMode ? 'image-mode-border' : ''}`} onSubmit={handleSubmit}>
-        <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
+        <input ref={fileInputRef} type="file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.json,.js,.jsx,.py,.html,.css,.log" hidden onChange={handleFileChange} />
 
         <button
           type="button"
