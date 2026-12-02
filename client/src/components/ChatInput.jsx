@@ -73,6 +73,12 @@ export default function ChatInput({
 
   return (
     <div className="composer-area">
+      {image && !image.previewUrl && (
+        <div className="image-mode-banner">
+          <span>📎 {image.name || 'Lampiran'}</span>
+          <button type="button" onClick={() => onImageChange(null)} aria-label="Hapus"><X size={14} /></button>
+        </div>
+      )}
       {image?.previewUrl && (
         <div className="composer-image-preview">
           <img src={image.previewUrl} alt="Preview lampiran" />
