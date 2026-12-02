@@ -341,86 +341,94 @@ export default function App() {
     setErrorMsg('');
     if (userMsg.content?.toLowerCase().startsWith('/gambar ')) {
       await executeImageRequest(activeId, historyBefore, userMsg.content.replace(/^\/gambar\s+/i, ''));
+    } else await executeChatRequest(activeId, historyBefore, userMsg.content, userMsg.image || null);
+  };
 
-cat << 'EOF' >> ~/xell-ai/client/src/index.css
+  const handleEditUserMessage = (idx) => {
+    if (isLoading || isStreaming) return;
+    const targetMsg = messages[idx];
+    if (!targetMsg) return;
+    setInput(targetMsg.content || '');
+    setAttachedImage(targetMsg.image || null);
+    setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, messages: messages.slice(0, idx) } : c)));
+    notify('Ubah pesan Anda lalu kirim ulang');
+  };
 
-/* Login & Panel Admin */
-.auth-screen {
-  min-height: 100dvh; display: flex; align-items: center; justify-content: center;
-  padding: 20px; background: var(--bg-main); color: var(--text-primary);
+  if (!authReady) return <div className="auth-screen"><p className="admin-muted">Memuat Xell AI...</p></div>;
+  if (!supabase) return <div className="auth-screen"><div className="auth-card"><p>Variabel SUPABASE_URL & SUPABASE_ANON_KEY belum diisi di Vercel.</p></div></div>;
+  if (!session) return <AuthScreen supabase={supabase} />;
+
+  return (
+    <div className="app-layout">
+      <Sidebar
+        conversations={conversations} activeId={activeId} isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)} onNewChat={handleNewChat}
+        onSelectChat={handleSelectChat} onDeleteChat={handleDeleteChat}
+        onRenameChat={handleRenameChat} onClearAll={handleClearAll}
+        theme={theme} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        userInfo={userInfo} onOpenAdmin={() => { setShowAdmin(true); if (window.innerWidth < 768) setIsSidebarOpen(false); }}
+        onLogout={handleLogout}
+      />
+      <main className="chat-main">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button type="button" className="icon-btn" onClick={() => setIsSidebarOpen((o) => !o)}><PanelLeft size={20} /></button>
+            <span className="topbar-title">Xell AI</span>
+            <select className="mode-select" value={mode} onChange={(e) => { setMode(e.target.value); notify(`Mode: ${AI_MODES.find((m) => m.id === e.target.value)?.label}`); }}>
+              {AI_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </div>
+          <div className="topbar-right">
+            {userInfo?.isAdmin && (
+              <button type="button" className="icon-btn" onClick={() => setShowAdmin(true)} title="Panel Admin"><Shield size={18} /></button>
+            )}
+            {messages.length > 0 && (
+              <button type="button" className="icon-btn" onClick={handleShareChat} title="Bagikan"><Share2 size={18} /></button>
+            )}
+            <button type="button" className="icon-btn" onClick={handleNewChat} title="Chat Baru"><SquarePen size={20} /></button>
+          </div>
+        </header>
+
+        {toast && <div className="toast-pill">{toast}</div>}
+
+        <div className="messages-scroll" ref={scrollAreaRef} onScroll={handleScroll}>
+          {messages.length === 0 ? (
+            <WelcomeScreen onPickPrompt={(prompt) => sendMessage(prompt)} />
+          ) : (
+            <div className="messages-list">
+              {messages.map((msg, idx) => {
+                const isLastAssistant = msg.role === 'assistant' && idx === messages.length - 1;
+                if (isLastAssistant && isLoading && !msg.content && !msg.generatedImage) {
+                  return <TypingIndicator key={msg.id} label={loadingText} />;
+                }
+                if (!msg.content && !msg.generatedImage && msg.role === 'assistant') return null;
+                return (
+                  <ChatMessage
+                    key={msg.id} message={msg} isStreaming={isLastAssistant && isStreaming}
+                    isLastAssistant={isLastAssistant} isBusy={isLoading || isStreaming}
+                    onRegenerate={handleRegenerate} onEdit={msg.role === 'user' ? () => handleEditUserMessage(idx) : undefined}
+                  />
+                );
+              })}
+              {errorMsg && <div className="error-banner" role="alert"><AlertCircle size={18} /><span>{errorMsg}</span></div>}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+        </div>
+
+        {showScrollBtn && (
+          <button type="button" className="scroll-bottom-btn" onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}>
+            <ArrowDown size={18} />
+          </button>
+        )}
+
+        <ChatInput
+          value={input} onChange={setInput} image={attachedImage} onImageChange={setAttachedImage}
+          isImageGenMode={isImageGenMode} onToggleImageGen={() => setIsImageGenMode((v) => !v)}
+          onSend={() => sendMessage()} onStop={stopGeneration} isBusy={isLoading || isStreaming} onNotify={notify}
+        />
+      </main>
+      {showAdmin && session?.access_token && <AdminModal token={session.access_token} onClose={() => setShowAdmin(false)} />}
+    </div>
+  );
 }
-.auth-card {
-  width: 100%; max-width: 380px; background: var(--bg-sidebar);
-  border: 1px solid var(--border-subtle); border-radius: 20px; padding: 28px 22px; text-align: center;
-}
-.auth-logo {
-  width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft);
-  color: var(--accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
-}
-.auth-title { margin: 0 0 6px; font-size: 21px; font-weight: 600; }
-.auth-sub { margin: 0 0 20px; font-size: 13.5px; color: var(--text-secondary); }
-.auth-form { display: flex; flex-direction: column; gap: 12px; }
-.auth-field {
-  display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 12px;
-  background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);
-}
-.auth-field input {
-  flex: 1; border: none; outline: none; background: transparent; color: var(--text-primary); font-size: 14.5px;
-}
-.auth-error { padding: 9px 12px; border-radius: 10px; background: rgba(239,68,68,0.14); color: #fca5a5; font-size: 13px; text-align: left; }
-.auth-info { padding: 9px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 13px; text-align: left; }
-.auth-submit-btn {
-  padding: 12px; border-radius: 12px; border: none; background: var(--accent); color: #fff;
-  font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center;
-}
-.auth-switch-btn {
-  margin-top: 16px; background: transparent; border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; text-decoration: underline;
-}
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.sidebar-action-btn.admin-btn { color: var(--accent); font-weight: 500; }
-.sidebar-user-box {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 8px 2px; border-top: 1px solid var(--border-subtle); margin-top: 4px;
-}
-.sidebar-user-info { display: flex; flex-direction: column; min-width: 0; }
-.sidebar-user-email { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar-user-quota { font-size: 11px; color: var(--text-muted); }
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 80;
-  display: flex; align-items: center; justify-content: center; padding: 14px;
-}
-.admin-modal {
-  width: 100%; max-width: 540px; max-height: 85dvh; background: var(--bg-main);
-  border: 1px solid var(--border-subtle); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden;
-}
-.admin-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 16px; border-bottom: 1px solid var(--border-subtle);
-}
-.admin-header h2 { margin: 0; font-size: 16.5px; }
-.admin-header-actions { display: flex; gap: 4px; }
-.admin-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.admin-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat-card {
-  background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 12px;
-  padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
-}
-.stat-card strong { font-size: 18px; }
-.stat-card span { font-size: 11px; color: var(--text-muted); }
-.admin-section-title { margin: 4px 0 0; font-size: 13.5px; color: var(--text-secondary); }
-.admin-list { display: flex; flex-direction: column; gap: 8px; }
-.admin-user-row, .admin-log-row {
-  background: var(--bg-sidebar); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px;
-}
-.admin-user-email { font-size: 13.5px; font-weight: 600; word-break: break-all; }
-.admin-user-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
-.admin-log-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.log-badge {
-  font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; text-transform: uppercase;
-  background: var(--accent-soft); color: var(--accent);
-}
-.log-badge.image { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
-.admin-log-email { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
-.admin-log-prompt { font-size: 12.5px; color: var(--text-primary); }
-.admin-muted { color: var(--text-muted); font-size: 13.5px; text-align: center; }

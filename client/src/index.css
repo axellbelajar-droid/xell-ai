@@ -324,3 +324,84 @@ html, body, #root {
   display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px;
   background-color: var(--accent); color: #fff; font-size: 12px; font-weight: 500; text-decoration: none;
 }
+
+/* Login & Panel Admin */
+.auth-screen {
+  min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--bg-main); color: var(--text-primary);
+}
+.auth-card {
+  width: 100%; max-width: 380px; background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle); border-radius: 20px; padding: 28px 22px; text-align: center;
+}
+.auth-logo {
+  width: 52px; height: 52px; border-radius: 14px; background: var(--accent-soft);
+  color: var(--accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+}
+.auth-title { margin: 0 0 6px; font-size: 21px; font-weight: 600; }
+.auth-sub { margin: 0 0 20px; font-size: 13.5px; color: var(--text-secondary); }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-field {
+  display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 12px;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);
+}
+.auth-field input {
+  flex: 1; border: none; outline: none; background: transparent; color: var(--text-primary); font-size: 14.5px;
+}
+.auth-error { padding: 9px 12px; border-radius: 10px; background: rgba(239,68,68,0.14); color: #fca5a5; font-size: 13px; text-align: left; }
+.auth-info { padding: 9px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 13px; text-align: left; }
+.auth-submit-btn {
+  padding: 12px; border-radius: 12px; border: none; background: var(--accent); color: #fff;
+  font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.auth-switch-btn {
+  margin-top: 16px; background: transparent; border: none; color: var(--text-secondary); font-size: 13px; cursor: pointer; text-decoration: underline;
+}
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sidebar-action-btn.admin-btn { color: var(--accent); font-weight: 500; }
+.sidebar-user-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 8px 2px; border-top: 1px solid var(--border-subtle); margin-top: 4px;
+}
+.sidebar-user-info { display: flex; flex-direction: column; min-width: 0; }
+.sidebar-user-email { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar-user-quota { font-size: 11px; color: var(--text-muted); }
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 80;
+  display: flex; align-items: center; justify-content: center; padding: 14px;
+}
+.admin-modal {
+  width: 100%; max-width: 540px; max-height: 85dvh; background: var(--bg-main);
+  border: 1px solid var(--border-subtle); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden;
+}
+.admin-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--border-subtle);
+}
+.admin-header h2 { margin: 0; font-size: 16.5px; }
+.admin-header-actions { display: flex; gap: 4px; }
+.admin-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.admin-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-card {
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 12px;
+  padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+}
+.stat-card strong { font-size: 18px; }
+.stat-card span { font-size: 11px; color: var(--text-muted); }
+.admin-section-title { margin: 4px 0 0; font-size: 13.5px; color: var(--text-secondary); }
+.admin-list { display: flex; flex-direction: column; gap: 8px; }
+.admin-user-row, .admin-log-row {
+  background: var(--bg-sidebar); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px;
+}
+.admin-user-email { font-size: 13.5px; font-weight: 600; word-break: break-all; }
+.admin-user-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+.admin-log-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.log-badge {
+  font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; text-transform: uppercase;
+  background: var(--accent-soft); color: var(--accent);
+}
+.log-badge.image { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+.admin-log-email { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; }
+.admin-log-prompt { font-size: 12.5px; color: var(--text-primary); }
+.admin-muted { color: var(--text-muted); font-size: 13.5px; text-align: center; }
