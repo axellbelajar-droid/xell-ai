@@ -249,6 +249,7 @@ export default function App() {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const carriedDoc = imagePayload || [...previousHistory].reverse().find((m) => m.role === 'user' && m.image?.data && m.image?.mimeType && !m.image.mimeType.startsWith('image/'))?.image || null;
 
     try {
       const response = await fetch('/api/chat', {
@@ -257,7 +258,7 @@ export default function App() {
         signal: controller.signal,
         body: JSON.stringify({
           message: textToSend, mode,
-          image: imagePayload ? { data: imagePayload.data, mimeType: imagePayload.mimeType } : null,
+          image: carriedDoc ? { data: carriedDoc.data, mimeType: carriedDoc.mimeType } : null,
           history: previousHistory.map((m) => ({ role: m.role, content: m.content })),
         }),
       });
