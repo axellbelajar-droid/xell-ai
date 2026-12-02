@@ -10,39 +10,24 @@ import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
 const apiKey = process.env.GEMINI_API_KEY;
 const ai = apiKey ? new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } }) : null;
-
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MODEL_FALLBACKS = Array.from(
-  new Set([
-    PRIMARY_MODEL,
-    'gemini-3.5-flash-lite',
-    'gemini-3.6-flash',
-    'gemini-3.8-flash',
-    'gemini-4-hydrogen',
-  ])
+  new Set([PRIMARY_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen'])
 );
 
-const SYSTEM_INSTRUCTION = `
-Kamu adalah Xell AI, asisten kecerdasan buatan yang cerdas, ramah, akurat, dan modern.
+const SYSTEM_INSTRUCTION = `Kamu adalah Xell AI, asisten kecerdasan buatan yang cerdas, ramah, akurat, dan modern.
 Aturan utama:
 1. Gunakan Bahasa Indonesia yang natural, sopan, jelas, dan mudah dipahami sebagai bahasa utama (kecuali pengguna meminta bahasa lain secara eksplisit).
 2. Ingat dan pahami konteks dari pesan-pesan sebelumnya dalam percakapan ini.
 3. Gunakan format Markdown bila membantu kejelasan jawaban, dan jawab secara ringkas namun jelas.
-4. Jika tidak yakin, sampaikan dengan jujur tanpa mengarang fakta.
-`.trim();
+4. Jika tidak yakin, sampaikan dengan jujur tanpa mengarang fakta.`;
 
-app.use(
-  cors({
-    origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',') : true,
-    methods: ['GET', 'POST', 'OPTIONS'],
-  })
-);
+app.use(cors({ origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',') : true }));
 app.use(express.json({ limit: '2mb' }));
 
 function buildGeminiContents(history = [], currentMessage = '') {
@@ -67,11 +52,11 @@ function buildGeminiContents(history = [], currentMessage = '') {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', app: 'Xell AI Server', model: PRIMARY_MODEL, configured: Boolean(apiKey) });
+  res.json({ status: 'ok', app: 'Xell AI', model: PRIMARY_MODEL, configured: Boolean(apiKey) });
 });
 
 app.post('/api/chat', async (req, res) => {
-  if (!ai) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di server/.env.' });
+  if (!ai) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Environment Variables.' });
   const { message, history } = req.body || {};
   if (typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
@@ -87,7 +72,6 @@ app.post('/api/chat', async (req, res) => {
   res.on('close', () => {
     if (!res.writableFinished) clientClosed = true;
   });
-
   const sendEvent = (payload) => {
     if (!clientClosed && !res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
   };
@@ -99,16 +83,11 @@ app.post('/api/chat', async (req, res) => {
   for (const modelName of MODEL_FALLBACKS) {
     if (clientClosed) break;
     try {
-      console.log(`[Xell AI] Mengirim ke model: ${modelName}`);
       const stream = await ai.models.generateContentStream({
         model: modelName,
         contents,
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
-          thinkingConfig: { thinkingLevel: 'LOW' },
-        },
+        config: { systemInstruction: SYSTEM_INSTRUCTION, thinkingConfig: { thinkingLevel: 'LOW' } },
       });
-
       let chunkCount = 0;
       for await (const chunk of stream) {
         if (clientClosed) break;
@@ -118,31 +97,23 @@ app.post('/api/chat', async (req, res) => {
           sendEvent({ type: 'chunk', text: chunk.text });
         }
       }
-
-      if (chunkCount === 0 && !clientClosed) {
-        throw new Error('Model tidak mengembalikan teks.');
-      }
-
-      console.log(`[Xell AI] Selesai (${modelName}, ${chunkCount} bagian)`);
+      if (chunkCount === 0 && !clientClosed) throw new Error('Model tidak mengembalikan teks.');
       if (!clientClosed) sendEvent({ type: 'done', model: modelName });
       if (!res.writableEnded) res.end();
       return;
     } catch (err) {
       lastError = err;
-      console.error(`[Xell AI] Model ${modelName} gagal:`, err?.status || '', err?.message || err);
+      console.error(`[Xell AI] ${modelName} gagal:`, err?.status || '', err?.message || err);
       if (hasStartedStreaming) break;
     }
   }
 
   if (!clientClosed) {
     const errMsg =
-      lastError?.status === 503
-        ? 'Server Gemini sedang sangat sibuk (503). Silakan kirim ulang beberapa detik lagi.'
-        : lastError?.status === 429
-        ? 'Kuota permintaan Gemini API penuh (429). Coba sebentar lagi.'
-        : lastError?.status === 401 || lastError?.status === 403
-        ? 'API key Gemini tidak valid atau akses ditolak.'
-        : 'Gagal mendapatkan respons dari Gemini AI.';
+      lastError?.status === 503 ? 'Server Gemini sedang sibuk (503). Coba kirim ulang.' :
+      lastError?.status === 429 ? 'Kuota Gemini API penuh (429). Coba sebentar lagi.' :
+      lastError?.status === 401 || lastError?.status === 403 ? 'API key Gemini tidak valid atau akses ditolak.' :
+      'Gagal mendapatkan respons dari Gemini AI.';
     sendEvent({ type: 'error', message: errMsg });
   }
   if (!res.writableEnded) res.end();
@@ -167,11 +138,15 @@ app.post('/api/title', async (req, res) => {
 });
 
 const clientDistPath = path.join(__dirname, '../client/dist');
-if (fs.existsSync(clientDistPath)) {
+if (!process.env.VERCEL && fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
   app.get('*', (_req, res) => res.sendFile(path.join(clientDistPath, 'index.html')));
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server Xell AI berjalan di http://localhost:${PORT} (Model: ${PRIMARY_MODEL})`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server Xell AI berjalan di http://localhost:${PORT}`);
+  });
+}
+
+export default app;
