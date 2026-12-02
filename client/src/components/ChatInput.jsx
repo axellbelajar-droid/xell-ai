@@ -1,8 +1,17 @@
-import React, { useRef, useEffect } from 'react';
-import { ArrowUp, Square } from 'lucide-react';
+import React, { useRef, useEffect, useState } from 'react';
+import { ArrowUp, Square, ImagePlus, Mic, MicOff, X } from 'lucide-react';
+import { compressImageFile } from '../utils/image';
 
-export default function ChatInput({ value, onChange, onSend, onStop, isBusy }) {
+export default function ChatInput({
+  value, onChange, image, onImageChange, onSend, onStop, isBusy, onNotify,
+}) {
   const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const [isListening, setIsListening] = useState(false);
+
+  const SpeechRecognition =
+    typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -11,37 +20,121 @@ export default function ChatInput({ value, onChange, onSend, onStop, isBusy }) {
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [value]);
 
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      onImageChange(compressed);
+      onNotify?.('Gambar siap dikirim');
+    } catch (err) {
+      onNotify?.(err.message || 'Gagal memproses gambar');
+    }
+  };
+
+  const toggleVoice = () => {
+    if (!SpeechRecognition) {
+      onNotify?.('Browser ini tidak mendukung input suara');
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    const rec = new SpeechRecognition();
+    rec.lang = 'id-ID';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) {
+        onChange((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => {
+      setIsListening(false);
+      onNotify?.('Izin mikrofon ditolak atau suara tidak terdengar');
+    };
+    rec.onend = () => setIsListening(false);
+    recognitionRef.current = rec;
+    setIsListening(true);
+    rec.start();
+  };
+
   const handleKeyDown = (e) => {
     const isDesktopPointer = window.matchMedia('(pointer: fine)').matches;
     if (e.key === 'Enter' && !e.shiftKey && isDesktopPointer) {
       e.preventDefault();
-      if (!isBusy && value.trim()) onSend();
+      if (!isBusy && (value.trim() || image)) onSend();
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (isBusy) onStop();
-    else if (value.trim()) onSend();
+    else if (value.trim() || image) onSend();
   };
 
   return (
     <div className="composer-area">
+      {image?.previewUrl && (
+        <div className="composer-image-preview">
+          <img src={image.previewUrl} alt="Preview lampiran" />
+          <button type="button" className="remove-image-btn" onClick={() => onImageChange(null)} aria-label="Hapus gambar">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       <form className="composer-box" onSubmit={handleSubmit}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={handleFileChange}
+        />
+
+        <button
+          type="button"
+          className="composer-tool-btn"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isBusy}
+          title="Kirim gambar / foto"
+          aria-label="Kirim gambar"
+        >
+          <ImagePlus size={19} />
+        </button>
+
         <textarea
           ref={textareaRef}
           rows={1}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Tanya apa saja ke Xell AI..."
+          placeholder={isListening ? 'Mendengarkan suara Anda...' : 'Tanya apa saja ke Xell AI...'}
         />
+
+        {SpeechRecognition && !isBusy && (
+          <button
+            type="button"
+            className={`composer-tool-btn ${isListening ? 'listening' : ''}`}
+            onClick={toggleVoice}
+            title="Ketik pakai suara"
+            aria-label="Input suara"
+          >
+            {isListening ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+        )}
+
         {isBusy ? (
           <button type="submit" className="send-btn stop-btn" aria-label="Hentikan">
             <Square size={16} fill="currentColor" />
           </button>
         ) : (
-          <button type="submit" className="send-btn" disabled={!value.trim()} aria-label="Kirim">
+          <button type="submit" className="send-btn" disabled={!value.trim() && !image} aria-label="Kirim">
             <ArrowUp size={18} strokeWidth={2.5} />
           </button>
         )}

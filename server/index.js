@@ -14,23 +14,35 @@ const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
 const apiKey = process.env.GEMINI_API_KEY;
-const ai = apiKey ? new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } }) : null;
+const ai = apiKey ? new GoogleGenAI({ apiKey, httpOptions: { timeout: 25000 } }) : null;
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const MODEL_FALLBACKS = Array.from(
   new Set([PRIMARY_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen'])
 );
 
-const SYSTEM_INSTRUCTION = `Kamu adalah Xell AI, asisten kecerdasan buatan yang cerdas, ramah, akurat, dan modern.
+const MODE_PROMPTS = {
+  default: 'Gunakan gaya bahasa Indonesia yang ramah, natural, jelas, terstruktur, dan langsung ke inti jawaban.',
+  casual: 'Gunakan gaya bahasa Indonesia yang santai, akrab seperti teman ngobrol (boleh pakai aku/kamu), tetap sopan dan akurat.',
+  pro: 'Gunakan bahasa Indonesia yang baku, profesional, rapi, objektif, dan cocok untuk keperluan kerja, bisnis, atau akademik.',
+  tutor: 'Berperanlah sebagai guru yang sabar. Jelaskan konsep langkah demi langkah menggunakan analogi sederhana agar mudah dipahami pemula.',
+  coder: 'Berperanlah sebagai Senior Software Engineer. Berikan solusi kode yang bersih, modern, aman, lengkap dengan penjelasan ringkas.',
+};
+
+function getSystemInstruction(mode = 'default') {
+  const style = MODE_PROMPTS[mode] || MODE_PROMPTS.default;
+  return `Kamu adalah Xell AI, asisten kecerdasan buatan yang cerdas dan membantu.
 Aturan utama:
-1. Gunakan Bahasa Indonesia yang natural, sopan, jelas, dan mudah dipahami sebagai bahasa utama (kecuali pengguna meminta bahasa lain secara eksplisit).
-2. Ingat dan pahami konteks dari pesan-pesan sebelumnya dalam percakapan ini.
-3. Gunakan format Markdown bila membantu kejelasan jawaban, dan jawab secara ringkas namun jelas.
-4. Jika tidak yakin, sampaikan dengan jujur tanpa mengarang fakta.`;
+1. Bahasa utama adalah Bahasa Indonesia (kecuali pengguna meminta bahasa lain).
+2. ${style}
+3. Pahami konteks percakapan sebelumnya agar jawaban nyambung dan tidak mengulang hal yang tidak perlu.
+4. Gunakan format Markdown (judul kecil, poin, tabel, atau blok kode) bila mempermudah pembacaan di layar HP.
+5. Jika tidak yakin atau tidak punya data real-time, jujurlah tanpa mengarang fakta.`;
+}
 
 app.use(cors({ origin: process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',') : true }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '4mb' }));
 
-function buildGeminiContents(history = [], currentMessage = '') {
+function buildGeminiContents(history = [], currentMessage = '', image = null) {
   const normalized = [];
   if (Array.isArray(history)) {
     for (const msg of history.slice(-20)) {
@@ -44,10 +56,20 @@ function buildGeminiContents(history = [], currentMessage = '') {
     }
   }
   while (normalized.length > 0 && normalized[0].role !== 'user') normalized.shift();
-  const cleanCurrent = currentMessage.trim();
+
+  const cleanCurrent = (currentMessage || '').trim() || 'Tolong analisis dan jelaskan gambar ini dalam Bahasa Indonesia.';
+  const currentParts = [];
+  if (image?.data && image?.mimeType) {
+    currentParts.push({ inlineData: { data: image.data, mimeType: image.mimeType } });
+  }
+  currentParts.push({ text: cleanCurrent });
+
   const last = normalized[normalized.length - 1];
-  if (last && last.role === 'user') last.parts[0].text += `\n\n${cleanCurrent}`;
-  else normalized.push({ role: 'user', parts: [{ text: cleanCurrent }] });
+  if (last && last.role === 'user' && !image?.data) {
+    last.parts[0].text += `\n\n${cleanCurrent}`;
+  } else {
+    normalized.push({ role: 'user', parts: currentParts });
+  }
   return normalized;
 }
 
@@ -57,9 +79,9 @@ app.get('/api/health', (_req, res) => {
 
 app.post('/api/chat', async (req, res) => {
   if (!ai) return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Environment Variables.' });
-  const { message, history } = req.body || {};
-  if (typeof message !== 'string' || !message.trim()) {
-    return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+  const { message, history, mode, image } = req.body || {};
+  if ((typeof message !== 'string' || !message.trim()) && !image?.data) {
+    return res.status(400).json({ error: 'Pesan atau gambar tidak boleh kosong.' });
   }
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -76,7 +98,8 @@ app.post('/api/chat', async (req, res) => {
     if (!clientClosed && !res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
   };
 
-  const contents = buildGeminiContents(history, message);
+  const contents = buildGeminiContents(history, message, image);
+  const systemInstruction = getSystemInstruction(mode);
   let lastError = null;
   let hasStartedStreaming = false;
 
@@ -86,7 +109,7 @@ app.post('/api/chat', async (req, res) => {
       const stream = await ai.models.generateContentStream({
         model: modelName,
         contents,
-        config: { systemInstruction: SYSTEM_INSTRUCTION, thinkingConfig: { thinkingLevel: 'LOW' } },
+        config: { systemInstruction, thinkingConfig: { thinkingLevel: 'LOW' } },
       });
       let chunkCount = 0;
       for await (const chunk of stream) {
@@ -144,9 +167,7 @@ if (!process.env.VERCEL && fs.existsSync(clientDistPath)) {
 }
 
 if (!process.env.VERCEL) {
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server Xell AI berjalan di http://localhost:${PORT}`);
-  });
+  app.listen(PORT, '0.0.0.0', () => console.log(`Server Xell AI berjalan di http://localhost:${PORT}`));
 }
 
 export default app;

@@ -226,3 +226,75 @@ html, body, #root {
   .welcome-title { font-size: 21px; }
   .user-bubble { max-width: 88%; }
 }
+
+/* Fitur Tambahan Xell AI v2 */
+.topbar-right { display: flex; align-items: center; gap: 4px; }
+.mode-select {
+  margin-left: 4px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border-subtle); background-color: var(--bg-elevated);
+  color: var(--text-primary); font-size: 12.5px; font-weight: 500; outline: none; cursor: pointer;
+}
+.toast-pill {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60;
+  background-color: var(--accent); color: #fff; padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 500; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.sidebar-search-wrap {
+  position: relative; margin: 0 12px 8px; display: flex; align-items: center;
+}
+.sidebar-search-icon { position: absolute; left: 10px; color: var(--text-muted); pointer-events: none; }
+.sidebar-search-input {
+  width: 100%; padding: 8px 28px 8px 30px; border-radius: 8px;
+  border: 1px solid var(--border-subtle); background-color: var(--bg-elevated);
+  color: var(--text-primary); font-size: 13px; outline: none;
+}
+.search-clear-btn {
+  position: absolute; right: 6px; background: transparent; border: none;
+  color: var(--text-muted); cursor: pointer; display: inline-flex; padding: 3px;
+}
+.history-item-actions { display: flex; align-items: center; gap: 2px; }
+.rename-input {
+  flex: 1; min-width: 0; background: var(--bg-main); color: var(--text-primary);
+  border: 1px solid var(--accent); border-radius: 5px; padding: 2px 6px; font-size: 13px; outline: none;
+}
+.user-bubble-wrap { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; gap: 6px; }
+.user-bubble-wrap .user-bubble { max-width: 100%; }
+.user-msg-image {
+  max-width: 240px; max-height: 240px; border-radius: 14px; object-fit: cover;
+  border: 1px solid var(--border-subtle);
+}
+.user-edit-btn {
+  display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none;
+  color: var(--text-muted); font-size: 11.5px; cursor: pointer; padding: 2px 6px;
+}
+.user-edit-btn:hover { color: var(--text-primary); }
+.table-scroll { width: 100%; overflow-x: auto; margin: 10px 0; }
+.markdown-body table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--border-subtle); padding: 7px 10px; text-align: left; }
+.markdown-body a { color: var(--accent); text-decoration: underline; }
+.composer-image-preview {
+  max-width: 760px; margin: 0 auto 8px; position: relative; width: fit-content;
+}
+.composer-image-preview img {
+  height: 70px; width: 70px; object-fit: cover; border-radius: 12px;
+  border: 1px solid var(--border-subtle); display: block;
+}
+.remove-image-btn {
+  position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%;
+  border: none; background: var(--danger); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.composer-tool-btn {
+  width: 34px; height: 34px; min-width: 34px; border-radius: 50%; border: none;
+  background: transparent; color: var(--text-secondary);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.composer-tool-btn:hover:not(:disabled) { background-color: var(--bg-hover); color: var(--text-primary); }
+.composer-tool-btn.listening { color: #ef4444; background: rgba(239, 68, 68, 0.16); animation: pulseMic 1.2s infinite; }
+@keyframes pulseMic { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.scroll-bottom-btn {
+  position: fixed; right: 18px; bottom: 96px; z-index: 25;
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated); color: var(--text-primary);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
