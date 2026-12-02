@@ -53,6 +53,9 @@ export default function ChatMessage({
             {message.image?.previewUrl && (
               <img src={message.image.previewUrl} alt="Lampiran pengguna" className="user-msg-image" />
             )}
+            {message.image && !message.image.previewUrl && (
+              <div className="user-doc-chip">📎 {message.image.name || 'Dokumen'}</div>
+            )}
             {message.content && <div className="user-bubble">{message.content}</div>}
             {!isBusy && onEdit && (
               <button type="button" className="user-edit-btn" onClick={onEdit} title="Edit pesan">
