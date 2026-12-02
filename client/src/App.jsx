@@ -10,6 +10,7 @@ import AuthScreen from './components/AuthScreen';
 import AdminModal from './components/AdminModal';
 import MemoryModal from './components/MemoryModal';
 import {
+import ModeSelect from './components/ModeSelect';
   loadConversations, saveConversations, loadTheme, saveTheme,
   loadMode, saveMode, createNewConversation,
 } from './utils/storage';
@@ -378,9 +379,7 @@ export default function App() {
           <div className="topbar-left">
             <button type="button" className="icon-btn" onClick={() => setIsSidebarOpen((o) => !o)}><PanelLeft size={20} /></button>
             <span className="topbar-title">Xell AI</span>
-            <select className="mode-select" value={mode} onChange={(e) => { setMode(e.target.value); notify(`Mode: ${AI_MODES.find((m) => m.id === e.target.value)?.label}`); }}>
-              {AI_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            <ModeSelect value={mode} onChange={setMode} />
           </div>
           <div className="topbar-right">
             {userInfo?.isAdmin && (
