@@ -174,7 +174,7 @@ app.get('/api/admin/stats', async (req, res) => {
     .order('created_at', { ascending: false })
     .limit(500);
 
-  if (error) return res.status(500).json({ error: 'Gagal membaca data log.' });
+  if (error) return res.status(500).json({ error: 'Gagal membaca data log: ' + error.message });
 
   const userMap = new Map();
   let todayChats = 0, todayImages = 0;
