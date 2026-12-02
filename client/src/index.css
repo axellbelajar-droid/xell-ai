@@ -418,3 +418,126 @@ html, body, #root {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* XELL-UI-V2-START */
+:root, [data-theme='dark'] {
+  --accent: #8b7cf6;
+  --accent-soft: rgba(139, 124, 246, 0.16);
+  --grad: linear-gradient(135deg, #8b7cf6, #5b9bf5);
+  --radius: 16px;
+}
+[data-theme='light'] {
+  --accent: #6d5ce8;
+  --accent-soft: rgba(109, 92, 232, 0.11);
+  --grad: linear-gradient(135deg, #7c6cf0, #4f8cf0);
+}
+.sidebar { box-shadow: 2px 0 24px rgba(0, 0, 0, 0.12); }
+.new-chat-btn {
+  background: var(--grad); color: #fff; border: none;
+  min-height: 44px; border-radius: 14px; font-weight: 600;
+  box-shadow: 0 4px 14px var(--accent-soft);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.new-chat-btn:hover { background: var(--grad); filter: brightness(1.08); }
+.new-chat-btn:active { transform: scale(0.97); }
+.history-item {
+  min-height: 42px; border-radius: 12px;
+  transition: background-color 0.15s ease;
+}
+.history-item.active, .history-item.selected {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.history-group-label { color: var(--accent); opacity: 0.85; }
+.sidebar-search-input {
+  border-radius: 12px; min-height: 40px;
+  transition: box-shadow 0.15s ease;
+}
+.sidebar-search-input:focus {
+  outline: none; box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.topbar {
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg-main) 82%, transparent);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.icon-btn {
+  min-width: 44px; min-height: 44px; border-radius: 12px;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.icon-btn:active { transform: scale(0.92); }
+.sidebar-user-box {
+  border-radius: 14px; background: var(--accent-soft);
+}
+.toast-pill {
+  border-radius: 999px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+@keyframes xellFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.message-row { animation: xellFadeUp 0.28s ease both; }
+.user-bubble {
+  background: var(--grad); color: #fff;
+  border-radius: 20px 20px 6px 20px;
+  box-shadow: 0 4px 16px var(--accent-soft);
+}
+.user-bubble .user-doc-chip { background: rgba(255, 255, 255, 0.22); }
+.assistant-avatar, .avatar { background: var(--grad); color: #fff; }
+.markdown-body { line-height: 1.7; }
+.markdown-body a { color: var(--accent); }
+.code-block-wrapper { border-radius: 14px; overflow: hidden; }
+.msg-action-btn {
+  min-width: 36px; min-height: 36px; border-radius: 10px;
+  transition: background-color 0.15s ease;
+}
+.composer-box {
+  border-radius: 26px; border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-composer);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.composer-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-composer);
+}
+.composer-tool-btn {
+  min-width: 40px; min-height: 40px; border-radius: 50%;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.composer-tool-btn:active { transform: scale(0.9); }
+.composer-tool-btn.active-tool {
+  background: var(--accent-soft); color: var(--accent);
+}
+.send-btn {
+  width: 42px; height: 42px; border-radius: 50%; border: none;
+  background: var(--grad); color: #fff;
+  transition: transform 0.12s ease, opacity 0.2s ease;
+}
+.send-btn:active { transform: scale(0.9); }
+.send-btn:disabled {
+  background: var(--bg-hover); color: var(--text-muted); opacity: 0.7;
+}
+.image-mode-banner {
+  border-radius: 12px; background: var(--accent-soft); color: var(--accent);
+}
+.welcome-title {
+  background: var(--grad); -webkit-background-clip: text;
+  background-clip: text; color: transparent; font-weight: 700;
+}
+.welcome-logo { background: var(--grad); box-shadow: 0 8px 28px var(--accent-soft); }
+.starter-card {
+  border-radius: var(--radius); border: 1px solid var(--border-subtle);
+  min-height: 56px; cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.starter-card:hover {
+  transform: translateY(-3px); border-color: var(--accent);
+  box-shadow: 0 8px 22px var(--accent-soft);
+}
+.starter-card:active { transform: scale(0.98); }
+.scroll-bottom-btn { background: var(--grad); color: #fff; border: none; }
+.messages-scroll { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
