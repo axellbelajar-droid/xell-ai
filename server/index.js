@@ -348,8 +348,9 @@ app.post('/api/chat', async (req, res) => {
       return;
     } catch (err) {
       lastError = err;
+      console.error('GEMINI_ERR', modelName, 'search=' + useSearch, err?.status, String(err?.message || err).slice(0, 300));
       if (hasStartedStreaming) break;
-      if (useSearch && err?.status === 400) { useSearch = false; continue; }
+      if (useSearch && (err?.status === 400 || err?.status === 429)) { useSearch = false; continue; }
       if (err?.status === 400 || err?.status === 413) break;
     }
   }
